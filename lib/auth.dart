@@ -46,6 +46,8 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => busy = true);
     try {
       await sb.auth.signInWithPassword(email: email, password: passC.text);
+      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      return;
     } on AuthException catch (e) {
       if (mounted) {
         msg(
