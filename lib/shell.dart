@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'account_tab.dart';
 import 'become_worker.dart';
 import 'customer.dart';
 import 'main.dart' show kBg;
-import 'sub_banner.dart';
 import 'worker.dart';
 import 'worker_location.dart';
 import 'worker_requests.dart';
@@ -22,20 +22,13 @@ class _WorkerShellState extends State<WorkerShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(
+      body: IndexedStack(
+        index: tab,
         children: [
-          Expanded(
-            child: IndexedStack(
-              index: tab,
-              children: [
-                WorkerHome(name: widget.name),
-                CustomerHome(name: widget.name),
-                const WorkerRequestsTab(),
-                const WorkerLocationTab(),
-              ],
-            ),
-          ),
-          SubBanner(onRenew: () => setState(() => tab = 0)),
+          WorkerHome(name: widget.name),
+          CustomerHome(name: widget.name),
+          const WorkerRequestsTab(),
+          const WorkerLocationTab(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -77,6 +70,7 @@ class _CustomerShellState extends State<CustomerShell> {
         children: [
           CustomerHome(name: widget.name),
           BecomeWorkerPage(onDone: () => setState(() => becameWorker = true)),
+          AccountTab(name: widget.name),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -87,6 +81,8 @@ class _CustomerShellState extends State<CustomerShell> {
           NavigationDestination(icon: Icon(Icons.search), label: 'تصفح'),
           NavigationDestination(
               icon: Icon(Icons.handyman_outlined), label: 'كن حرفياً'),
+          NavigationDestination(
+              icon: Icon(Icons.person_outline), label: 'حسابي'),
         ],
       ),
     );
