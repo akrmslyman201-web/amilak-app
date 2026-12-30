@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'admin_lists.dart';
-import 'admin_subs.dart';
+import 'admin_manage.dart';
 import 'admin_verify.dart';
 import 'common.dart';
 import 'main.dart' show kBg;
@@ -18,7 +18,8 @@ class _AdminHomeState extends State<AdminHome> {
 
   static const titles = [
     'توثيق الحرفيين',
-    'الاشتراكات',
+    'المستخدمون',
+    'الطلبات',
     'المهن',
     'الولايات والمدن',
   ];
@@ -39,7 +40,8 @@ class _AdminHomeState extends State<AdminHome> {
         index: tab,
         children: const [
           VerifyTab(),
-          SubsTab(),
+          UsersTab(),
+          RequestsTab(),
           ProfessionsTab(),
           StatesTab(),
         ],
@@ -52,8 +54,9 @@ class _AdminHomeState extends State<AdminHome> {
           NavigationDestination(
               icon: Icon(Icons.verified_user_outlined), label: 'التوثيق'),
           NavigationDestination(
-              icon: Icon(Icons.account_balance_wallet_outlined),
-              label: 'الاشتراكات'),
+              icon: Icon(Icons.people_outline), label: 'المستخدمون'),
+          NavigationDestination(
+              icon: Icon(Icons.inbox_outlined), label: 'الطلبات'),
           NavigationDestination(
               icon: Icon(Icons.build_outlined), label: 'المهن'),
           NavigationDestination(
