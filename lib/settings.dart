@@ -131,7 +131,7 @@ class EyeComfortPage extends StatelessWidget {
             Wrap(
               spacing: 8,
               children: [
-                for (final e in const {
+                for (final e in {
                   0.9: 'صغير',
                   1.0: 'عادي',
                   1.15: 'كبير',
