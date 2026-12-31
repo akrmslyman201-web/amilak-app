@@ -30,6 +30,12 @@ jobs:
             cp google-services.json android/app/google-services.json
             echo "Firebase config added"
           fi
+      - name: Enable Google Services
+        run: |
+          sed -i '/id("com.android.application")/a\    id("com.google.gms.google-services") version "4.4.2" apply false' android/settings.gradle.kts
+          sed -i '/id("com.android.application")/a\    id("com.google.gms.google-services")' android/app/build.gradle.kts
+          grep -q google-services android/settings.gradle.kts
+          grep -q google-services android/app/build.gradle.kts
       - name: Use permanent signing key
         run: |
           if [ -f keystore/release.keystore ]; then
