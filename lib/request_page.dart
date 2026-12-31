@@ -93,7 +93,17 @@ class _RequestPageState extends State<RequestPage> {
     }
   }
 
-  String digitsOnly(String s) => s.replaceAll(RegExp(r'[^0-9]'), '');
+  // يحوّل الرقم إلى الصيغة الدولية للسودان: 249XXXXXXXXX
+  String intlPhone(String raw) {
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    var d = raw
+        .replaceAllMapped(RegExp('[٠-٩]'), (m) => '${ar.indexOf(m[0]!)}')
+        .replaceAll(RegExp(r'[^0-9]'), '');
+    if (d.startsWith('00')) d = d.substring(2);
+    if (d.startsWith('249')) d = d.substring(3);
+    if (d.startsWith('0')) d = d.substring(1);
+    return '249$d';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +140,7 @@ class _RequestPageState extends State<RequestPage> {
                             if (phone != null && phone!.isNotEmpty)
                               FilledButton.icon(
                                 onPressed: () => callOrWa(
-                                    'tel:+${digitsOnly(phone!)}'),
+                                    'tel:+${intlPhone(phone!)}'),
                                 icon: const Icon(Icons.phone_outlined),
                                 label: Text('اتصال ${phone!}'),
                               ),
@@ -138,7 +148,7 @@ class _RequestPageState extends State<RequestPage> {
                             if (whatsapp != null && whatsapp!.isNotEmpty)
                               OutlinedButton.icon(
                                 onPressed: () => callOrWa(
-                                    'https://wa.me/${digitsOnly(whatsapp!)}'),
+                                    'https://wa.me/${intlPhone(whatsapp!)}'),
                                 icon: const Icon(Icons.chat_outlined),
                                 label: const Text('واتساب'),
                               ),
