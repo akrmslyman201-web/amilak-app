@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'account_tab.dart';
 import 'become_worker.dart';
 import 'customer.dart';
 import 'main.dart' show kBg;
+import 'settings_tab.dart';
 import 'worker.dart';
 import 'worker_location.dart';
 import 'worker_requests.dart';
@@ -29,6 +29,7 @@ class _WorkerShellState extends State<WorkerShell> {
           CustomerHome(name: widget.name),
           const WorkerRequestsTab(),
           const WorkerLocationTab(),
+          SettingsTab(name: widget.name),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -38,11 +39,13 @@ class _WorkerShellState extends State<WorkerShell> {
         destinations: const [
           NavigationDestination(
               icon: Icon(Icons.badge_outlined), label: 'حسابي'),
-          NavigationDestination(icon: Icon(Icons.search), label: 'تصفح كعميل'),
+          NavigationDestination(icon: Icon(Icons.search), label: 'تصفح'),
           NavigationDestination(
               icon: Icon(Icons.inbox_outlined), label: 'الطلبات'),
           NavigationDestination(
               icon: Icon(Icons.my_location_outlined), label: 'موقعي'),
+          NavigationDestination(
+              icon: Icon(Icons.settings_outlined), label: 'الإعدادات'),
         ],
       ),
     );
@@ -70,7 +73,7 @@ class _CustomerShellState extends State<CustomerShell> {
         children: [
           CustomerHome(name: widget.name),
           BecomeWorkerPage(onDone: () => setState(() => becameWorker = true)),
-          AccountTab(name: widget.name),
+          SettingsTab(name: widget.name),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -82,7 +85,7 @@ class _CustomerShellState extends State<CustomerShell> {
           NavigationDestination(
               icon: Icon(Icons.handyman_outlined), label: 'كن حرفياً'),
           NavigationDestination(
-              icon: Icon(Icons.person_outline), label: 'حسابي'),
+              icon: Icon(Icons.settings_outlined), label: 'الإعدادات'),
         ],
       ),
     );
