@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth.dart';
 import 'main.dart' show kBg, kGreen;
+import 'push.dart';
 import 'settings.dart';
 
 const supabaseUrl = 'https://dcxxvljvffmxlnjvcvjb.supabase.co';
@@ -13,6 +14,7 @@ Future<void> main() async {
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
   await appSettings.load();
   runApp(const AmilakApp());
+  initPush();
 }
 
 class AmilakApp extends StatelessWidget {
