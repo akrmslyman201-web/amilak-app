@@ -1,3 +1,4 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -53,6 +54,26 @@ class _SettingsTabState extends State<SettingsTab> {
   Future<void> open(Widget page) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
     load();
+  }
+
+  Future<void> enableNotifications() async {
+    try {
+      final fm = FirebaseMessaging.instance;
+      final s = await fm.requestPermission();
+      if (s.authorizationStatus != AuthorizationStatus.authorized) {
+        if (mounted) {
+          msg(context,
+              'الإشعارات مقفولة. فعّلها من إعدادات الجوال ← التطبيقات ← عاملك علينا ← الإشعارات');
+        }
+        return;
+      }
+      final token = await fm.getToken();
+      if (token == null) throw Exception('no token');
+      await sb.rpc('save_token', params: {'t': token});
+      if (mounted) msg(context, 'الإشعارات مفعّلة');
+    } catch (_) {
+      if (mounted) msg(context, 'تعذر تفعيل الإشعارات، تحقق من الإنترنت');
+    }
   }
 
   Future<void> changePassword() async {
@@ -227,7 +248,8 @@ class _SettingsTabState extends State<SettingsTab> {
               () => open(const PrivacyPolicyPage())),
         ]),
         group('التفضيلات', [
-          row(Icons.notifications_none, 'الإشعارات', 'قريباً', null),
+          row(Icons.notifications_none, 'الإشعارات', 'اضغط لتفعيل الإشعارات',
+              enableNotifications),
           row(Icons.visibility_outlined, 'راحة العين والمظهر',
               'تعتيم، فلتر دافئ، حجم الخط', () => open(const EyeComfortPage())),
           row(Icons.translate, 'اللغة', 'العربية (الإنجليزية قريباً)', null),
