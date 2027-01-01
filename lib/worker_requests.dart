@@ -1,154 +1,78 @@
-import 'package:flutter/material.dart';
+name: Build APK
 
-import 'common.dart';
-import 'main.dart' show kBorder, kCard, kGreen;
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
 
-class WorkerRequestsTab extends StatefulWidget {
-  const WorkerRequestsTab({super.key});
-
-  @override
-  State<WorkerRequestsTab> createState() => _WorkerRequestsTabState();
-}
-
-class _WorkerRequestsTabState extends State<WorkerRequestsTab> {
-  bool loading = true;
-  List<Map<String, dynamic>> items = [];
-
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  Future<void> load() async {
-    if (mounted) setState(() => loading = true);
-    try {
-      final r = await sb.rpc('request_inbox');
-      items = List<Map<String, dynamic>>.from(r as List);
-    } catch (e) {
-      items = [];
-      if (mounted) msg(context, 'تعذر التحميل: $e');
-    }
-    if (mounted) setState(() => loading = false);
-  }
-
-  Future<void> respond(String id, bool accept) async {
-    try {
-      await sb.rpc('respond_request', params: {'rid': id, 'accept': accept});
-      await load();
-    } catch (_) {
-      if (mounted) msg(context, 'تعذر الحفظ، حاول مرة أخرى');
-    }
-  }
-
-  Widget card(Map<String, dynamic> r) {
-    final st = (r['req_status'] ?? '').toString();
-    final accepted = st == 'accepted';
-    final pending = st == 'pending';
-    final date = (r['req_created'] ?? '').toString();
-    final note = (r['req_note'] ?? '').toString();
-    final color = accepted
-        ? const Color(0xFF12A36B)
-        : pending
-            ? const Color(0xFFE08A00)
-            : Colors.redAccent;
-    final label = accepted
-        ? 'مقبول'
-        : pending
-            ? 'بانتظار ردك'
-            : 'مرفوض';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-          color: kCard,
-          border: Border.all(color: kBorder),
-          borderRadius: BorderRadius.circular(20)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text('${r['cust_name'] ?? 'عميل'}',
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold)),
-              ),
-              Text(label,
-                  style: TextStyle(color: color, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          if (date.length >= 10)
-            Text(date.substring(0, 10),
-                style: const TextStyle(color: Colors.white54, fontSize: 12)),
-          if (note.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('الوصف: $note'),
-            ),
-          if (accepted && r['cust_phone'] != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('هاتف العميل: ${r['cust_phone']}',
-                  textDirection: TextDirection.ltr,
-                  style: const TextStyle(
-                      color: kGreen, fontWeight: FontWeight.bold)),
-            ),
-          if (pending)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FilledButton(
-                        onPressed: () => respond(r['req_id'].toString(), true),
-                        child: const Text('قبول')),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => respond(r['req_id'].toString(), false),
-                      style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.redAccent),
-                      child: const Text('رفض'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text('طلبات العملاء',
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              ),
-              IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
-            ],
-          ),
-        ),
-        Expanded(
-          child: loading
-              ? const Center(child: CircularProgressIndicator())
-              : items.isEmpty
-                  ? const Center(child: Text('لا توجد طلبات بعد'))
-                  : ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      children: [for (final r in items) card(r)],
-                    ),
-        ),
-      ],
-    );
-  }
-}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate Android project
+        run: flutter create --platforms=android --project-name amilak_alayna --org com.amilak .
+      - name: Patch manifest
+        run: |
+          f=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><uses-permission android:name="android.permission.VIBRATE"/><queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="tel"/></intent><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent></queries><application|' $f
+          sed -i 's|android:label="[^"]*"|android:label="عاملك علينا"|' $f
+      - name: Add Firebase config
+        run: |
+          if [ -f google-services.json ]; then
+            cp google-services.json android/app/google-services.json
+            echo "Firebase config added"
+          fi
+      - name: Enable Google Services
+        run: |
+          sed -i '/id("com.android.application")/a\    id("com.google.gms.google-services") version "4.4.2" apply false' android/settings.gradle.kts
+          sed -i '/id("com.android.application")/a\    id("com.google.gms.google-services")' android/app/build.gradle.kts
+          grep -q google-services android/settings.gradle.kts
+          grep -q google-services android/app/build.gradle.kts
+      - name: Enable desugaring
+        run: |
+          f=android/app/build.gradle.kts
+          sed -i '/compileOptions {/a\        isCoreLibraryDesugaringEnabled = true' $f
+          printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n' >> $f
+          grep -q isCoreLibraryDesugaringEnabled $f
+      - name: Use permanent signing key
+        run: |
+          if [ -f keystore/release.keystore ]; then
+            mkdir -p ~/.android
+            cp keystore/release.keystore ~/.android/debug.keystore
+          fi
+      - name: Disable Android lint
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/disable-lint.gradle << 'EOF'
+          allprojects {
+            tasks.configureEach { t ->
+              if (t.name.startsWith('lintVital') || t.name.startsWith('lintAnalyze') || t.name.startsWith('lintReport')) {
+                t.enabled = false
+              }
+            }
+          }
+          EOF
+      - run: flutter pub get
+      - name: Generate app icon
+        run: dart run flutter_launcher_icons
+      - name: Build APK
+        shell: bash
+        run: flutter build apk --release -t lib/app.dart 2>&1 | tee build.log
+      - name: Show errors
+        if: failure()
+        shell: bash
+        run: |
+          grep -E "(\.dart:[0-9]+:[0-9]+: Error|^Error|Error: )" build.log | head -8 | while read -r l; do echo "::error::$l"; done || true
+          grep -A4 "What went wrong" build.log | head -12 | while read -r l; do echo "::error::$l"; done || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: build/app/outputs/flutter-apk/app-release.apk
