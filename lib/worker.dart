@@ -100,9 +100,6 @@ class _WorkerHomeState extends State<WorkerHome> {
         backgroundColor: kBg,
         actions: [
           IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
-          IconButton(
-              onPressed: () => sb.auth.signOut(),
-              icon: const Icon(Icons.logout)),
         ],
       ),
       body: ListView(
@@ -158,14 +155,9 @@ class _WorkerHomeState extends State<WorkerHome> {
               ],
             ),
           ),
-              if (st == 'approved') WorkerExtras(w: w),
-      const SizedBox(height: 16),
-      const Text(
-        'يظهر حسابك للعملاء بعد توثيقه وتأكيد اشتراكك. أول شهرين مجاناً.',
-        style: TextStyle(color: Colors.white54),
+          if (st == 'approved') WorkerExtras(w: w),
+        ],
       ),
-    ],
-  ),
-);
+    );
   }
 }
