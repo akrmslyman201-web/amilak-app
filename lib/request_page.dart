@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'common.dart';
@@ -21,45 +22,80 @@ class RequestPage extends StatefulWidget {
   State<RequestPage> createState() => _RequestPageState();
 }
 
-class _RequestPageState extends State<RequestPage> {
+class _RequestPageState extends State<RequestPage>
+    with WidgetsBindingObserver {
   final noteC = TextEditingController();
   bool loading = true;
   bool busy = false;
+  String? lastId;
   String? lastStatus;
   String? phone;
   String? whatsapp;
+  RealtimeChannel? channel;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     load();
+    channel = sb
+        .channel('cust-req-${DateTime.now().microsecondsSinceEpoch}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'requests',
+          callback: (_) => load(silent: true),
+        )
+        .subscribe();
   }
 
-  Future<void> load() async {
-    setState(() => loading = true);
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (channel != null) sb.removeChannel(channel!);
+    noteC.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) load(silent: true);
+  }
+
+  Future<void> load({bool silent = false}) async {
+    if (!silent && mounted) setState(() => loading = true);
     try {
       final uid = sb.auth.currentUser!.id;
       final r = await sb
           .from('requests')
-          .select('status')
+          .select('id, status, hide_customer')
           .eq('customer_id', uid)
           .eq('worker_id', widget.workerId)
           .order('created_at', ascending: false)
           .limit(1);
       final list = r as List;
-      lastStatus = list.isEmpty ? null : list.first['status'] as String?;
-      phone = null;
-      whatsapp = null;
-      if (lastStatus == 'accepted') {
+      String? id;
+      String? status;
+      String? ph;
+      String? wa;
+      if (list.isNotEmpty && list.first['hide_customer'] != true) {
+        id = list.first['id'].toString();
+        status = list.first['status'] as String?;
+      }
+      if (status == 'accepted') {
         final c = await sb.rpc('contact_of', params: {'w': widget.workerId});
         final cl = c as List;
         if (cl.isNotEmpty) {
-          phone = cl.first['phone']?.toString();
-          whatsapp = cl.first['whatsapp']?.toString();
+          ph = cl.first['phone']?.toString();
+          wa = cl.first['whatsapp']?.toString();
         }
       }
+      lastId = id;
+      lastStatus = status;
+      phone = ph;
+      whatsapp = wa;
     } catch (e) {
-      if (mounted) msg(context, 'تعذر التحميل: $e');
+      if (!silent && mounted) msg(context, 'تعذر التحميل: $e');
     }
     if (mounted) setState(() => loading = false);
   }
@@ -75,14 +111,23 @@ class _RequestPageState extends State<RequestPage> {
       });
       if (mounted) msg(context, 'تم إرسال طلبك، ننتظر رد الحرفي');
       noteC.clear();
-      await load();
+      await load(silent: true);
     } catch (_) {
       if (mounted) {
         msg(context,
-            'تعذر إرسال الطلب. ربما عندك 3 طلبات معلّقة، أو عندك طلب معلّق لهذا الحرفي');
+            'تعذر إرسال الطلب. ربما عندك 10 طلبات معلّقة، أو عندك طلب معلّق لهذا الحرفي');
       }
     }
     if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> remove() async {
+    try {
+      await sb.rpc('hide_request', params: {'rid': lastId});
+      await load(silent: true);
+    } catch (_) {
+      if (mounted) msg(context, 'تعذر المسح، حاول مرة أخرى');
+    }
   }
 
   Future<void> callOrWa(String url) async {
@@ -109,6 +154,7 @@ class _RequestPageState extends State<RequestPage> {
   Widget build(BuildContext context) {
     final pending = lastStatus == 'pending';
     final accepted = lastStatus == 'accepted';
+    final rejected = lastStatus == 'rejected';
     return Scaffold(
       appBar: AppBar(title: Text(widget.name), backgroundColor: kBg),
       body: loading
@@ -160,6 +206,13 @@ class _RequestPageState extends State<RequestPage> {
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if (rejected)
+                                  const Padding(
+                                    padding: EdgeInsets.only(bottom: 10),
+                                    child: Text('تم رفض طلبك السابق.',
+                                        style: TextStyle(
+                                            color: Colors.redAccent)),
+                                  ),
                                 const Text('اكتب وصفاً مختصراً لما تحتاجه:',
                                     style: TextStyle(
                                         fontWeight: FontWeight.bold)),
@@ -179,6 +232,14 @@ class _RequestPageState extends State<RequestPage> {
                               ],
                             ),
                 ),
+                if (accepted || rejected)
+                  TextButton.icon(
+                    onPressed: remove,
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('مسح الطلب المنتهي'),
+                    style: TextButton.styleFrom(
+                        foregroundColor: Colors.redAccent),
+                  ),
                 const SizedBox(height: 16),
                 const Text(
                   'أرقام الحرفي لا تظهر إلا بعد أن يقبل طلبك.',
