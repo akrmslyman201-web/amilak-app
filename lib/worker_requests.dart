@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'common.dart';
 import 'main.dart' show kBorder, kCard, kGreen;
@@ -10,24 +11,47 @@ class WorkerRequestsTab extends StatefulWidget {
   State<WorkerRequestsTab> createState() => _WorkerRequestsTabState();
 }
 
-class _WorkerRequestsTabState extends State<WorkerRequestsTab> {
+class _WorkerRequestsTabState extends State<WorkerRequestsTab>
+    with WidgetsBindingObserver {
   bool loading = true;
   List<Map<String, dynamic>> items = [];
+  RealtimeChannel? channel;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     load();
+    channel = sb
+        .channel('worker-req-${DateTime.now().microsecondsSinceEpoch}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'requests',
+          callback: (_) => load(silent: true),
+        )
+        .subscribe();
   }
 
-  Future<void> load() async {
-    if (mounted) setState(() => loading = true);
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (channel != null) sb.removeChannel(channel!);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) load(silent: true);
+  }
+
+  Future<void> load({bool silent = false}) async {
+    if (!silent && mounted) setState(() => loading = true);
     try {
       final r = await sb.rpc('request_inbox');
       items = List<Map<String, dynamic>>.from(r as List);
     } catch (e) {
-      items = [];
-      if (mounted) msg(context, 'تعذر التحميل: $e');
+      if (!silent && mounted) msg(context, 'تعذر التحميل: $e');
     }
     if (mounted) setState(() => loading = false);
   }
@@ -35,9 +59,18 @@ class _WorkerRequestsTabState extends State<WorkerRequestsTab> {
   Future<void> respond(String id, bool accept) async {
     try {
       await sb.rpc('respond_request', params: {'rid': id, 'accept': accept});
-      await load();
+      await load(silent: true);
     } catch (_) {
       if (mounted) msg(context, 'تعذر الحفظ، حاول مرة أخرى');
+    }
+  }
+
+  Future<void> remove(String id) async {
+    try {
+      await sb.rpc('hide_request', params: {'rid': id});
+      await load(silent: true);
+    } catch (_) {
+      if (mounted) msg(context, 'تعذر المسح، حاول مرة أخرى');
     }
   }
 
@@ -93,6 +126,13 @@ class _WorkerRequestsTabState extends State<WorkerRequestsTab> {
                   textDirection: TextDirection.ltr,
                   style: const TextStyle(
                       color: kGreen, fontWeight: FontWeight.bold)),
+            ),
+          if (!pending)
+            TextButton.icon(
+              onPressed: () => remove(r['req_id'].toString()),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('مسح'),
+              style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
             ),
           if (pending)
             Padding(
