@@ -13,14 +13,9 @@ class WorkerExtras extends StatefulWidget {
 
 class _WorkerExtrasState extends State<WorkerExtras> {
   String status = 'available';
-  List<Map<String, dynamic>> subs = [];
   List<Map<String, dynamic>> rates = [];
 
   String t(dynamic v) => v == null ? '' : v.toString();
-  String d(dynamic v) {
-    final s = t(v);
-    return s.length >= 10 ? s.substring(0, 10) : s;
-  }
 
   @override
   void initState() {
@@ -34,14 +29,6 @@ class _WorkerExtrasState extends State<WorkerExtras> {
   Future<void> loadAll() async {
     final uid = sb.auth.currentUser?.id;
     if (uid == null) return;
-    try {
-      final s = await sb
-          .from('subscriptions')
-          .select()
-          .eq('worker_id', uid)
-          .order('starts_at', ascending: false);
-      subs = List<Map<String, dynamic>>.from(s);
-    } catch (_) {}
     try {
       final r = await sb.from('ratings').select().eq('worker_id', uid);
       rates = List<Map<String, dynamic>>.from(r);
@@ -149,28 +136,6 @@ class _WorkerExtrasState extends State<WorkerExtras> {
               statusBtn('مشغول', 'busy', Colors.orangeAccent),
               statusBtn('غير متاح', 'unavailable', Colors.grey),
             ]),
-          ],
-        )),
-        box(Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('سجل الاشتراكات',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            if (subs.isEmpty)
-              const Text('لا توجد اشتراكات بعد',
-                  style: TextStyle(color: Colors.white54)),
-            for (final s in subs)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('${t(s['amount'])} جنيه'),
-                subtitle: Text(
-                    '${d(s['starts_at'])} ← ${d(s['ends_at'] ?? s['expires_at'])}'),
-                trailing: Text(
-                  t(s['status']) == 'confirmed' ? 'مؤكدة' : t(s['status']),
-                  style: const TextStyle(color: Colors.greenAccent),
-                ),
-              ),
           ],
         )),
         box(Column(
